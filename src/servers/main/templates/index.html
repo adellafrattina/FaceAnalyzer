@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+	<meta charset="UTF-8">
+	<title>FaceAnalyzer</title>
+</head>
+<body>
+
+<h1>Load an image</h1>
+
+<br><br>
+
+<input type="file" id="fileInput">
+<button id="analyzeBtn" onclick="uploadImage()">Analyze</button>
+
+<br><br>
+<img id="preview" width="300">
+
+<div id="resultSection" style="display: none;">
+	<h2>Main results</h2>
+	<div id="results"></div>
+
+	<button id="downloadBtn" onclick="downloadJSON()">Download JSON</button>
+</div>
+
+<p id="status"></p>
+
+<script>
+let lastResult = null;
+let isLoggedIn = false;
+let pollingInterval = null;
+
+const fileInput = document.getElementById("fileInput");
+const preview = document.getElementById("preview");
+
+// -------------------- FILE PREVIEW --------------------
+fileInput.addEventListener("change", function() {
+	const file = this.files[0];
+	if (file) {
+		preview.src = URL.createObjectURL(file);
+	}
+
+	document.getElementById("results").innerHTML = "";
+	document.getElementById("resultSection").style.display = "none";
+	document.getElementById("status").textContent = "";
+	lastResult = null;
+});
+
+// -------------------- UPLOAD --------------------
+async function uploadImage() {
+
+	const file = fileInput.files[0];
+	const status = document.getElementById("status");
+
+	if (!file) {
+		alert("You must select a file!");
+		return;
+	}
+
+	document.getElementById("results").innerHTML = "";
+	document.getElementById("resultSection").style.display = "none";
+	status.textContent = "Uploading image...";
+	document.getElementById("analyzeBtn").disabled = true;
+
+	const formData = new FormData();
+	formData.append("image_bytes", file);
+
+	try {
+		const response = await fetch("/upload", {
+			method: "POST",
+			body: formData
+		});
+
+		if (!response.ok)
+			throw new Error(`Server returned ${response.status}`);
+
+		if (response.redirected && response.url.includes("/login")) {
+			window.location.href = response.url;
+			return;
+		}
+
+		const data = await response.json();
+		const imageId = data.uuid;
+
+		status.textContent = "Processing image...";
+
+		startPolling(imageId);
+
+		return;
+
+	} catch (error) {
+
+		console.warn(`Upload failed: ${error}`);
+		status.textContent = "Upload failed. Please try again.";
+		document.getElementById("analyzeBtn").disabled = false;
+	}
+}
+
+function startPolling(imageId) {
+	const status = document.getElementById("status");
+
+	if (pollingInterval)
+		clearInterval(pollingInterval);
+
+	let retryCount = 0;
+	const maxRetries = 10;
+
+	pollingInterval = setInterval(async () => {
+
+		retryCount++;
+
+		if (retryCount > maxRetries) {
+
+			clearInterval(pollingInterval);
+			pollingInterval = null;
+
+			status.textContent = "Timeout: too many retries";
+			document.getElementById("analyzeBtn").disabled = false;
+
+			return;
+		}
+
+		try {
+
+			const response = await fetch(`/result?image_id=${imageId}`);
+			if (!response.ok)
+				throw new Error(`Server returned ${response.status}`);
+
+			if (response.redirected && response.url.includes("/login")) {
+				window.location.href = response.url;
+				return;
+			}
+
+			const data = await response.json();
+
+			if (data.status === "Not ready") {
+				status.textContent = "Processing image... still working";
+				return;
+			}
+
+			else if (data.status === "Ready") {
+
+				clearInterval(pollingInterval);
+				pollingInterval = null;
+
+				status.textContent = "Done!";
+				lastResult = data;
+
+				document.getElementById("resultSection").style.display = "block";
+				showMainResults(data);
+				document.getElementById("analyzeBtn").disabled = false;
+			}
+
+			else {
+
+				throw new Error(`Wrong response format (${response})`);
+			}
+
+		} catch (err) {
+			console.error(err);
+			status.textContent = "Error fetching result";
+			document.getElementById("analyzeBtn").disabled = false;
+			clearInterval(pollingInterval);
+			pollingInterval = null;
+		}
+	}, 2000);
+}
+
+// -------------------- RESULTS --------------------
+function showMainResults(data) {
+	const r = data.result[0];
+
+	const html = `
+		<p><b>Age:</b> ${r.age}</p>
+		<p><b>Gender:</b> ${r.dominant_gender}</p>
+		<p><b>Emotion:</b> ${r.dominant_emotion}</p>
+		<p><b>Race:</b> ${r.dominant_race}</p>
+	`;
+
+	document.getElementById("results").innerHTML = html;
+}
+
+// -------------------- DOWNLOAD --------------------
+function downloadJSON() {
+	if (!lastResult) {
+		alert("No JSON to download!");
+		return;
+	}
+
+	const blob = new Blob(
+		[JSON.stringify(lastResult, null, 2)],
+		{ type: "application/json" }
+	);
+
+	const url = URL.createObjectURL(blob);
+
+	const a = document.createElement("a");
+	a.href = url;
+	a.download = "result.json";
+	a.click();
+
+	URL.revokeObjectURL(url);
+}
+
+// -------------------- INIT --------------------
+window.addEventListener("load", () => {
+	fileInput.value = "";
+	preview.src = "";
+	document.getElementById("results").innerHTML = "";
+	lastResult = null;
+
+	const status = document.getElementById("status");
+	if (status) status.textContent = "";
+});
+</script>
+
+</body>
+</html>

@@ -1,0 +1,7 @@
+numpy==2.0.0
+pillow==10.4.0
+deepface==0.0.99
+tensorflow==2.20.0
+keras==3.13.2
+tf-keras==2.20.1
+opencv-python-headless==4.8.1.78

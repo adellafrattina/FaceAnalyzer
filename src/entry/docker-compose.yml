@@ -1,0 +1,32 @@
+services:
+  fa-nginx:
+    image: nginx:latest
+    container_name: fa-nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/face-analyzer.conf:/etc/nginx/sites-enabled/face-analyzer.conf:ro
+      - ./nginx/test.conf:/etc/nginx/sites-enabled/test.conf:ro
+      - ./nginx/proxy-common.conf:/etc/nginx/snippets/proxy-common.conf:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+      - /var/www/certbot:/var/www/certbot:ro
+      - ./logs/nginx:/var/log/nginx
+    restart: unless-stopped
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672" # dashboard
+    environment:
+      RABBITMQ_DEFAULT_USER: user
+      RABBITMQ_DEFAULT_PASS: password
+    restart: unless-stopped
+  redis:
+    image: redis:7-alpine
+    container_name: redis-db
+    ports:
+      - "6379:6379"
+    restart: unless-stopped

@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+	<meta charset="UTF-8">
+	<title>FaceAnalyzer Login</title>
+</head>
+<body>
+
+<h1>Login</h1>
+
+<!-- LOGIN FORM -->
+<input type="text" id="username" placeholder="Username">
+<input type="password" id="password" placeholder="Password">
+<button id="loginBtn" onclick="login()">Login</button>
+<span id="loginStatus">Not logged in</span>
+
+<script>
+let lastResult = null;
+let token = null;
+const next = new URLSearchParams(window.location.search).get("next") || "/main";
+
+// -------------------- LOGIN --------------------
+async function login() {
+	const username = document.getElementById("username").value;
+	const password = document.getElementById("password").value;
+	const status = document.getElementById("loginStatus");
+
+	try {
+		const response = await fetch("/auth", {
+			method: "POST",
+			headers: {
+				"Content-Type": "application/json"
+			},
+			body: JSON.stringify({ username, password, next }),
+			credentials: "include"
+		});
+
+		if (!response.ok) {
+			status.textContent = "Login failed: Invalid credentials";
+			return;
+		}
+
+		const data = await response.json();
+		window.location.href = data.redirect;
+
+		status.textContent = "Logged in";
+		document.getElementById("loginBtn").disabled = true;
+
+	} catch (error) {
+		status.textContent = "Login crashed";
+		console.error(error);
+	}
+}
+</script>
+
+</body>
+</html>
