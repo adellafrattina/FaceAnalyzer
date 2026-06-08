@@ -27,3 +27,4 @@ FaceAnalyzer/
 - [Flask](https://flask.palletsprojects.com/en/stable/) to create an HTTP server in python
 - [RabbitMQ](https://pika.readthedocs.io/en/stable/) to create a message queue to store client requests
 - [RedisDB](https://redis.io/docs/latest/develop/clients/redis-py/) to temporarily store the images to analyze and the analysis result
+- [MongoDB](https://www.mongodb.com/) to store the registered users
