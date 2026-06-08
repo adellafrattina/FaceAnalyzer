@@ -2,6 +2,8 @@ from flask import Flask, request, jsonify, render_template, make_response, redir
 import jwt
 from datetime import datetime, timezone, timedelta
 
+from utils import check_login
+
 app = Flask(__name__)
 SECRET = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9eyJzdWIiOiJhZG1pbiIsImlhdCI6MTc3NjE2MDczNiwiZXhwIjoxNzc2MTY0MzM2fQejUq0lhjxsnOhP7kBkdUVo1y60UMEe8LqwbcuOfPDuk"
 
@@ -19,13 +21,13 @@ def auth():
 	password = data.get("password")
 	next_url = data.get("next")
 
-	if username != "admin" or password != "admin":
+	if check_login(username, password) is False:
 		return jsonify({ "error": "Invalid credentials" }), 401
 
 	payload = {
 		"sub": username,
 		"iat": datetime.now(timezone.utc),
-		"exp": datetime.now(timezone.utc) + timedelta(seconds=40)
+		"exp": datetime.now(timezone.utc) + timedelta(seconds=120)
 	}
 
 	token = jwt.encode(payload, SECRET, algorithm="HS256")
@@ -68,4 +70,5 @@ def auth_check():
 	return "", 200
 
 if __name__ == "__main__":
-	app.run(host="0.0.0.0", port=5001, debug=False, threaded=True)
+	flask_port = int(sys.argv[1]) if len(sys.argv) > 1 else 5001
+	app.run(host="0.0.0.0", port=flask_port, debug=False, threaded=True)
